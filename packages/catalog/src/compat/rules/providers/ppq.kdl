@@ -1,0 +1,11 @@
+provider "ppq" {
+	default-model "anthropic/claude-sonnet-5.5"
+	env "PPQ_API_KEY"
+	// `/v1/models` is public and identical with or without a key.
+	allow-unauthenticated #true
+	dynamic-models-authoritative #true
+	discovery label="PPQ" allow-unauthenticated=#true
+
+	// PPQ forwards OpenAI `reasoning_effort` to every reasoning row.
+	thinking-mode "effort"
+}

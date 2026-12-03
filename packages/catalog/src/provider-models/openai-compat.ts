@@ -5938,3 +5938,49 @@ export function arkaneCloudModelManagerOptions(config?: ModelManagerConfig): Mod
 		mapModel: mapArkaneCloudModel,
 	});
 }
+
+// ---------------------------------------------------------------------------
+// PPQ
+// ---------------------------------------------------------------------------
+
+/** PPQ quotes USD per million tokens under `*_per_1M_tokens` keys; absent legs keep `fallback`. */
+function ppqPricingCost(pricing: unknown, fallback: TokenCost): TokenCost {
+	if (!isRecord(pricing)) return fallback;
+	return {
+		input: toPositiveNumber(pricing.input_per_1M_tokens, fallback.input),
+		output: toPositiveNumber(pricing.output_per_1M_tokens, fallback.output),
+		cacheRead: toPositiveNumber(pricing.cache_read_per_1M_tokens, fallback.cacheRead),
+		cacheWrite: toPositiveNumber(pricing.cache_write_per_1M_tokens, fallback.cacheWrite),
+	};
+}
+
+/**
+ * PPQ discovery: the public `/v1/models` roster is the whole catalog. Rows that list
+ * `supported_parameters` without `tools` (image, audio, translation) are dropped; router
+ * rows that omit the list (`auto`, `private/*`) are kept.
+ */
+export function ppqModelManagerOptions(config?: SimpleProviderConfig): ModelManagerOptions<"openai-completions"> {
+	return createOpenAICompatibleModelManagerOptions({
+		api: "openai-completions",
+		providerId: "ppq",
+		defaultBaseUrl: "https://api.ppq.ai/v1",
+		config,
+		dynamicModelsAuthoritative: true,
+		filterModel: entry => !Array.isArray(entry.supported_parameters) || entry.supported_parameters.includes("tools"),
+		mapModel: (entry, defaults, reference) => {
+			const model = mapWithBundledReference(entry, defaults, reference);
+			const params = Array.isArray(entry.supported_parameters) ? entry.supported_parameters : undefined;
+			const architecture = isRecord(entry.architecture) ? entry.architecture : undefined;
+			return {
+				...model,
+				...(params && { reasoning: params.includes("reasoning") || params.includes("reasoning_effort") }),
+				...(Array.isArray(architecture?.input_modalities) && {
+					input: toInputCapabilities(architecture.input_modalities),
+				}),
+				cost: ppqPricingCost(entry.pricing, model.cost),
+				...(params &&
+					!params.includes("tool_choice") && { compat: { ...model.compat, supportsToolChoice: false } }),
+			};
+		},
+	});
+}

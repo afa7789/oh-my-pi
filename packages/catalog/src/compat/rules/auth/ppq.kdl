@@ -1,0 +1,11 @@
+auth "ppq" {
+	name "PPQ"
+	login "api-key" {
+		auth-url "https://ppq.ai/api-docs"
+		instructions "Copy your API key from your PPQ account"
+		prompt "Paste your PPQ API key"
+		// Validate against inference, not /models: PPQ's models endpoint is public
+		// and would accept any string as a key.
+		validate "chat-completions" label="PPQ" base-url="https://api.ppq.ai/v1" model="tencent/hy3"
+	}
+}
